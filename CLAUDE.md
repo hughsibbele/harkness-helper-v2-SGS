@@ -167,6 +167,53 @@ sign-in with `prompt=consent + access_type=offline`. Tokens stored on
 `teachers.google_{access,refresh}_token` + `_expires_at`, auto-refreshed
 via `googleapis` SDK when within 5min of expiry.
 
+**M6.45 — Review & Post surface + de-anonymization (PLANNED 2026-06-02, not
+yet built).** The 2026-05-29/06-02 smoke test established that HH must stand on
+its own: most teachers use HH alone and never opt into super-grader (SG), so
+Harkness grading can't live only in SG. This milestone gives HH its own
+teacher-facing review surface and flips two long-standing assumptions (see the
+`integration-contract.md` §5/§9/§13 amendments dated 2026-06-02). Scope:
+
+- **New route `/dashboard/discussions/[id]`** — the post-upload destination that
+  doesn't exist today. De-anonymized transcript + editable summary + editable
+  **evaluation** + class grade + per-student rows. Editable fields use the suite
+  auto-save pattern (`useAutoSaveForm`); Generate-evaluation / Post / Delete stay
+  imperative buttons.
+- **De-anonymization (the headline gap).** HH's anonymizer is one-way today. Add
+  `buildDeanonMap(rosterSnapshot)` + `deAnonymize(text, map)` to
+  `packages/anonymizer` (build the `token→real-name` map by computing
+  `anonToken(canvas_user_id, email)` over `discussions.roster_snapshot`; model on
+  SG's `packages/anonymizer/src/deanonymize.ts`). **De-anonymize only at output
+  boundaries** — review-surface render, Drive doc write, Canvas comment. Keep
+  `discussions.{transcript,summary,evaluation}` and the SG `peer_results` envelope
+  **tokenized at rest** (integration-contract §6: store anonymized, reveal on the
+  way out, never on the way to disk).
+- **Grade-aligned evaluation.** The `summary` prompt is v1's `GROUP_FEEDBACK`
+  (grade-aligned), but the worker fills `{grade}` with `"not yet assigned"`
+  (`transcribe-discussion.ts:366`). Add an `evaluation` prompt purpose generated
+  **after** the teacher sets a grade. Per-student grades + short comments are
+  manual (no AI). The seeded `individual_feedback` (per-student) and
+  `speaker_identification` prompts stay unused — speaker diarization/turn-mapping
+  is deferred (not tech-ready).
+- **Drive doc.** `composeDocBody` (`lib/google/save-discussion.ts`) becomes
+  `SUMMARY + EVALUATION + TRANSCRIPT`, **de-anonymized**, authored/refreshed at
+  post time. Already domain-shared via `shareWithDomain`, so the link works for
+  students.
+- **Canvas post = published, not draft.** Comment = **evaluation text + ONE
+  combined link** to the de-anon Drive doc (per-student comment appended to that
+  student only). Add a `postGradeAndComment` variant to `packages/canvas` and
+  **remove the M7.5 auto-draft path** (the `post-canvas-comment` Inngest step,
+  `lib/canvas/post-discussion-comment.ts`, `postTeacherDraftComment`, and the
+  `canvas_comment_enabled` toggle UI).
+- **Authoritative-app guard via SG-scope.** Gate the post path on
+  `isAssignmentInSuperGraderScope()` (`lib/super-grader/scope.ts`, fail-open to
+  `in_scope:false`): default **HH-authoritative** (HH posts); when an assignment
+  is pulled into SG (`in_scope:true`) HH suppresses its post + goes read-only
+  ("graded in super-grader ↗") and SG owns it. M6.46 adds late-scope re-check;
+  M6.47 fixes dashboard row-action UX.
+
+Planning notes: `~/.claude/plans/shimmying-watching-rose.md`.
+
 ## Supabase project
 
 - Project: `harkness-helper-v2` — ref `zypdhubfmbhcwarjljlp` (us-east-1)

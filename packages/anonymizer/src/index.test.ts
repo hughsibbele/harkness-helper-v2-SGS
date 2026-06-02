@@ -6,7 +6,9 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import {
   anonToken,
+  buildDeanonMap,
   compileRoster,
+  deAnonymize,
   RosterMissingError,
   scrubFreeText,
   scrubText,
@@ -179,6 +181,83 @@ describe("scrubText — convenience wrapper", () => {
       { canvas_user_id: "1", name: "Sarah Smith", email: "" },
     ];
     expect(() => scrubText("any text", roster)).toThrow(RosterMissingError);
+  });
+});
+
+describe("buildDeanonMap + deAnonymize — reverse of the scrubber (M6.45)", () => {
+  // Fixture variety per integration-contract §3: apostrophe, hyphen,
+  // single-name student, and a student who shares a surname with the teacher.
+  const roster: AnonymizableStudent[] = [
+    { canvas_user_id: "1", name: "Sarah O'Brien", email: "sarah@example.test" },
+    {
+      canvas_user_id: "2",
+      name: "Robert Smith-Jones",
+      email: "rob@example.test",
+    },
+    { canvas_user_id: "3", name: "Plato", email: "plato@example.test" },
+    { canvas_user_id: "4", name: "Alex Koeze", email: "alex@example.test" },
+  ];
+
+  it("maps each token to the full display name", () => {
+    const map = buildDeanonMap(roster);
+    const sarahTok = anonToken("1", "sarah@example.test");
+    const robTok = anonToken("2", "rob@example.test");
+    expect(deAnonymize(`${sarahTok} and ${robTok}`, map)).toBe(
+      "Sarah O'Brien and Robert Smith-Jones",
+    );
+  });
+
+  it("round-trips a scrubbed transcript back to names", () => {
+    const map = buildDeanonMap(roster);
+    const scrubbed = scrubText("Sarah and Jones spoke; Plato too", roster);
+    expect(scrubbed).not.toMatch(/Sarah|Jones|Plato/);
+    // First-name / hyphen-piece utterances reveal to the full display name —
+    // matches super-grader's deAnonymize behavior.
+    expect(deAnonymize(scrubbed, map)).toBe(
+      "Sarah O'Brien and Robert Smith-Jones spoke; Plato too",
+    );
+  });
+
+  it("leaves tokens with no roster match intact (no guessing)", () => {
+    const map = buildDeanonMap(roster);
+    expect(deAnonymize("Student_abcdef said hi", map)).toBe(
+      "Student_abcdef said hi",
+    );
+  });
+
+  it("is tolerant of uppercase hex in a token", () => {
+    const map = buildDeanonMap(roster);
+    const tok = anonToken("3", "plato@example.test"); // Student_<lowerhex>
+    const upper = `Student_${tok.slice(8).toUpperCase()}`;
+    expect(deAnonymize(upper, map)).toBe("Plato");
+  });
+
+  it("returns an empty map for empty/undefined roster (best-effort, no throw)", () => {
+    expect(buildDeanonMap([]).size).toBe(0);
+    expect(buildDeanonMap(undefined).size).toBe(0);
+    expect(deAnonymize("Student_abcdef", buildDeanonMap([]))).toBe(
+      "Student_abcdef",
+    );
+  });
+
+  it("skips entries missing name or email when building the map", () => {
+    const partial: AnonymizableStudent[] = [
+      { canvas_user_id: "1", name: "Sarah O'Brien", email: "sarah@example.test" },
+      { canvas_user_id: "5", name: "", email: "blank@example.test" },
+      { canvas_user_id: "6", name: "No Email", email: "" },
+    ];
+    expect(buildDeanonMap(partial).size).toBe(1);
+  });
+
+  it("maps a token even when the student shares a name with the teacher", () => {
+    const map = buildDeanonMap(roster);
+    const alexTok = anonToken("4", "alex@example.test");
+    expect(deAnonymize(alexTok, map)).toBe("Alex Koeze");
+  });
+
+  it("is a no-op on empty/null text", () => {
+    const map = buildDeanonMap(roster);
+    expect(deAnonymize("", map)).toBe("");
   });
 });
 

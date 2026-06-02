@@ -3,7 +3,6 @@ import { disconnectCanvas } from "@/lib/actions/canvas-token";
 import { getServerDbClient } from "@/lib/supabase/server";
 import { ConnectForm } from "./ConnectForm";
 import { TestCanvasButton } from "./TestCanvasButton";
-import { CanvasCommentToggle } from "./CanvasCommentToggle";
 import { CourseNicknameEditor } from "./CourseNicknameEditor";
 
 export default async function SetupPage() {
@@ -198,15 +197,14 @@ export default async function SetupPage() {
         <h2 className="mb-2 text-sm font-semibold text-ink">
           Canvas posting
         </h2>
-        <p className="mb-3 text-xs text-cool-gray">
-          When a discussion finishes transcribing, Harkness Helper can
-          optionally post a draft comment to each participant&rsquo;s
-          Canvas submission carrying the Drive doc link. Drafts are only
-          visible to you in SpeedGrader until you publish them.
+        <p className="text-xs text-cool-gray">
+          Grading and posting happen on each discussion&rsquo;s{" "}
+          <span className="font-medium text-ink">Review &amp; post</span> page:
+          set a grade, generate and edit the evaluation, then publish a
+          comment + grade to every participant&rsquo;s Canvas submission. For
+          assignments you&rsquo;ve pulled into Super Grader, posting happens
+          there instead and the Harkness Helper page is read-only.
         </p>
-        <CanvasCommentToggle
-          initialEnabled={teacher.canvas_comment_enabled}
-        />
       </section>
     </div>
   );

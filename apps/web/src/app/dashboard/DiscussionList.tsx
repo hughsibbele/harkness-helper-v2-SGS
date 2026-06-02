@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { DeleteDiscussionButton } from "./DeleteDiscussionButton";
@@ -27,7 +28,7 @@ export type DiscussionListRow = {
   has_transcript: boolean;
   has_summary: boolean;
   drive_doc_url: string | null;
-  canvas_comment_post_status: "ok" | "failed" | "skipped" | null;
+  canvas_grade_post_status: "ok" | "failed" | "skipped" | null;
 };
 
 const STATE_STYLES: Record<DiscussionState, { dot: string; label: string }> = {
@@ -189,6 +190,12 @@ export function DiscussionList({
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
+                    <Link
+                      href={`/dashboard/discussions/${d.id}`}
+                      className="rounded-sm border border-dark-blue px-2.5 py-1 text-xs font-medium text-dark-blue hover:bg-dark-blue hover:text-white"
+                    >
+                      Review &amp; post →
+                    </Link>
                     <SaveToDriveMenu
                       discussionId={d.id}
                       hasAudio={d.audio_signed_url !== null}
@@ -221,18 +228,16 @@ export function DiscussionList({
                       Open in Drive ↗
                     </a>
                   )}
-                  {d.canvas_comment_post_status === "ok" && (
+                  {d.canvas_grade_post_status === "ok" && (
                     <span
                       className="text-cool-gray"
-                      title="Draft comment posted to each participant's Canvas submission"
+                      title="Grade + evaluation posted to each participant's Canvas submission"
                     >
-                      · draft posted to Canvas
+                      · posted to Canvas
                     </span>
                   )}
-                  {d.canvas_comment_post_status === "failed" && (
-                    <span className="text-amber-700">
-                      · Canvas comment failed
-                    </span>
+                  {d.canvas_grade_post_status === "failed" && (
+                    <span className="text-amber-700">· Canvas post failed</span>
                   )}
                 </div>
                 {d.audio_signed_url && (

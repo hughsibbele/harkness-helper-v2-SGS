@@ -292,38 +292,42 @@ export async function listCourseSections(
 }
 
 /**
- * M7.5 — post a teacher-authored DRAFT comment on a single student's
- * submission. Draft visibility means the comment lands in SpeedGrader's
- * editable-drafts pane (visible to the teacher; hidden from the student
- * until the teacher posts it).
+ * M6.45 — post a teacher-authored PUBLISHED grade + comment on a single
+ * student's submission. Replaces M7.5's draft-comment path: HH now posts the
+ * final grade + evaluation as a real (non-draft) comment once the teacher
+ * acts on the review surface.
  *
- * Authored by the discussion's own teacher, using their per-teacher
- * Canvas token from `teachers.canvas_token_encrypted`. No `as_user_id`
- * masquerade — HH doesn't post as the student.
+ * Authored by the discussion's own teacher, using their per-teacher Canvas
+ * token from `teachers.canvas_token_encrypted`. No `as_user_id` masquerade.
  *
  * Canvas API contract (verified against `instructure/canvas-lms`'s
  * `submissions_api_controller.rb#update`):
  *   PUT /api/v1/courses/:cid/assignments/:aid/submissions/:uid
- *     submission[draft_comment]=true
- *     comment[text_comment]=<plain text>
+ *     submission[posted_grade]=<grade>
+ *     comment[text_comment]=<plain text>   (omitted when empty)
  *
- * `text_comment` is plain text; caller pre-flattens any HTML/markdown.
- * Comments aren't gated on submission_types (the controller calls
- * `find_or_create_submission(@user)`), so this works on every
- * assignment shape — including unsubmitted ones.
+ * `text_comment` is plain text; the caller pre-flattens any markup. Posting
+ * isn't gated on submission_types (the controller calls
+ * `find_or_create_submission(@user)`), so this works on every assignment
+ * shape — including a graded discussion topic with no text submission.
  */
-export async function postTeacherDraftComment(
+export async function postSubmissionGrade(
   config: CanvasConfig,
-  canvasCourseId: string | number,
-  canvasAssignmentId: string | number,
-  canvasUserId: string | number,
-  textComment: string,
+  args: {
+    canvasCourseId: string | number;
+    canvasAssignmentId: string | number;
+    canvasUserId: string | number;
+    postedGrade: number | string;
+    comment: string | null;
+  },
 ): Promise<void> {
   const params = new URLSearchParams();
-  params.set("submission[draft_comment]", "true");
-  params.set("comment[text_comment]", textComment);
+  params.set("submission[posted_grade]", String(args.postedGrade));
+  if (args.comment && args.comment.trim().length > 0) {
+    params.set("comment[text_comment]", args.comment);
+  }
 
-  const path = `/courses/${canvasCourseId}/assignments/${canvasAssignmentId}/submissions/${encodeURIComponent(String(canvasUserId))}`;
+  const path = `/courses/${args.canvasCourseId}/assignments/${args.canvasAssignmentId}/submissions/${encodeURIComponent(String(args.canvasUserId))}`;
 
   const res = await canvasFetch(config, path, {
     method: "PUT",
@@ -334,7 +338,7 @@ export async function postTeacherDraftComment(
   if (!res.ok) {
     const body = await res.text().catch(() => "");
     throw new CanvasError(
-      `Canvas PUT draft comment (assignment ${canvasAssignmentId} user ${canvasUserId}) returned ${res.status}.`,
+      `Canvas PUT grade (assignment ${args.canvasAssignmentId} user ${args.canvasUserId}) returned ${res.status}.`,
       res.status,
       body,
     );

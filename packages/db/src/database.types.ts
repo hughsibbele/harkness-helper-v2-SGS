@@ -107,7 +107,7 @@ export type Database = {
           id: string;
           teacher_id: string | null;
           scope: "system" | "teacher";
-          purpose: "transcription" | "summary" | "speaker_identification" | "individual_feedback";
+          purpose: "transcription" | "summary" | "evaluation" | "speaker_identification" | "individual_feedback";
           label: string;
           body: string;
           is_default: boolean;
@@ -118,7 +118,7 @@ export type Database = {
           id?: string;
           teacher_id?: string | null;
           scope: "system" | "teacher";
-          purpose: "transcription" | "summary" | "speaker_identification" | "individual_feedback";
+          purpose: "transcription" | "summary" | "evaluation" | "speaker_identification" | "individual_feedback";
           label: string;
           body: string;
           is_default?: boolean;
@@ -129,7 +129,7 @@ export type Database = {
           id?: string;
           teacher_id?: string | null;
           scope?: "system" | "teacher";
-          purpose?: "transcription" | "summary" | "speaker_identification" | "individual_feedback";
+          purpose?: "transcription" | "summary" | "evaluation" | "speaker_identification" | "individual_feedback";
           label?: string;
           body?: string;
           is_default?: boolean;
@@ -220,6 +220,14 @@ export type Database = {
           canvas_comment_post_status: "ok" | "failed" | "skipped" | null;
           canvas_comment_posted_at: string | null;
           canvas_comment_error: string | null;
+          overall_grade: number | null;
+          evaluation: string | null;
+          evaluation_status: "ok" | "failed" | null;
+          evaluation_error: string | null;
+          evaluation_prompt_id: string | null;
+          canvas_grade_post_status: "ok" | "failed" | "skipped" | null;
+          canvas_grade_posted_at: string | null;
+          canvas_grade_post_error: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -252,6 +260,14 @@ export type Database = {
           canvas_comment_post_status?: "ok" | "failed" | "skipped" | null;
           canvas_comment_posted_at?: string | null;
           canvas_comment_error?: string | null;
+          overall_grade?: number | null;
+          evaluation?: string | null;
+          evaluation_status?: "ok" | "failed" | null;
+          evaluation_error?: string | null;
+          evaluation_prompt_id?: string | null;
+          canvas_grade_post_status?: "ok" | "failed" | "skipped" | null;
+          canvas_grade_posted_at?: string | null;
+          canvas_grade_post_error?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -284,6 +300,14 @@ export type Database = {
           canvas_comment_post_status?: "ok" | "failed" | "skipped" | null;
           canvas_comment_posted_at?: string | null;
           canvas_comment_error?: string | null;
+          overall_grade?: number | null;
+          evaluation?: string | null;
+          evaluation_status?: "ok" | "failed" | null;
+          evaluation_error?: string | null;
+          evaluation_prompt_id?: string | null;
+          canvas_grade_post_status?: "ok" | "failed" | "skipped" | null;
+          canvas_grade_posted_at?: string | null;
+          canvas_grade_post_error?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -313,6 +337,11 @@ export type Database = {
           super_grader_post_status: "ok" | "failed" | null;
           super_grader_post_attempted_at: string | null;
           super_grader_post_error: string | null;
+          grade_adjustment: number | null;
+          student_comment: string | null;
+          canvas_grade_post_status: "ok" | "failed" | "skipped" | null;
+          canvas_grade_posted_at: string | null;
+          canvas_grade_post_error: string | null;
         };
         Insert: {
           id?: string;
@@ -322,6 +351,11 @@ export type Database = {
           super_grader_post_status?: "ok" | "failed" | null;
           super_grader_post_attempted_at?: string | null;
           super_grader_post_error?: string | null;
+          grade_adjustment?: number | null;
+          student_comment?: string | null;
+          canvas_grade_post_status?: "ok" | "failed" | "skipped" | null;
+          canvas_grade_posted_at?: string | null;
+          canvas_grade_post_error?: string | null;
         };
         Update: {
           id?: string;
@@ -331,6 +365,11 @@ export type Database = {
           super_grader_post_status?: "ok" | "failed" | null;
           super_grader_post_attempted_at?: string | null;
           super_grader_post_error?: string | null;
+          grade_adjustment?: number | null;
+          student_comment?: string | null;
+          canvas_grade_post_status?: "ok" | "failed" | "skipped" | null;
+          canvas_grade_posted_at?: string | null;
+          canvas_grade_post_error?: string | null;
         };
         Relationships: [];
       };

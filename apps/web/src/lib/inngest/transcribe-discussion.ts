@@ -30,7 +30,6 @@ import {
   getActiveSummaryPrompt,
   getActiveTranscriptionPrompt,
 } from "@harkness-helper/prompts";
-import { postDiscussionDraftComments } from "@/lib/canvas/post-discussion-comment";
 import { saveDiscussionToDrive } from "@/lib/google/save-discussion";
 import { pushDiscussionToSuperGrader } from "@/lib/peers/notify";
 import { inngest } from "./client";
@@ -440,7 +439,7 @@ export const transcribeDiscussion = inngest.createFunction(
       const { data: row, error: loadErr } = await admin
         .from("discussions")
         .select(
-          "id, teacher_id, audio_url, transcript, summary, recorded_at, canvas_assignment_id, canvas_course_id, canvas_section_id, drive_doc_url",
+          "id, teacher_id, audio_url, transcript, summary, evaluation, roster_snapshot, recorded_at, canvas_assignment_id, canvas_course_id, canvas_section_id, drive_doc_id, drive_doc_url",
         )
         .eq("id", discussionId)
         .single();
@@ -478,64 +477,12 @@ export const transcribeDiscussion = inngest.createFunction(
       }
     });
 
-    // M7.5 — post a draft Canvas comment to each participant's submission
-    // carrying the Drive link. Gated by teachers.canvas_comment_enabled
-    // (default true). Skips if Drive failed (no link to point at) or if
-    // canvas_comment_posted_at is already set (idempotent re-run).
-    // Best-effort: per-participant failures aggregate to a 'failed'
-    // status but don't propagate.
-    if (driveOutcome.ok && "drive_doc_url" in driveOutcome) {
-      await step.run("post-canvas-comment", async () => {
-        const { data: row, error: loadErr } = await admin
-          .from("discussions")
-          .select("canvas_comment_posted_at")
-          .eq("id", discussionId)
-          .single();
-        if (loadErr) {
-          logger.info(
-            `post-canvas-comment load failed for ${discussionId}: ${loadErr.message}`,
-          );
-          return;
-        }
-        if (row.canvas_comment_posted_at) return; // already done
-
-        const outcome = await postDiscussionDraftComments({
-          discussionId,
-          driveDocUrl: driveOutcome.drive_doc_url,
-        });
-
-        if (outcome.kind === "skipped") {
-          await admin
-            .from("discussions")
-            .update({
-              canvas_comment_post_status: "skipped",
-              canvas_comment_posted_at: new Date().toISOString(),
-              canvas_comment_error: outcome.reason.slice(0, 1000),
-            })
-            .eq("id", discussionId);
-          return;
-        }
-
-        const allOk =
-          outcome.failed.length === 0 && outcome.posted_for.length > 0;
-        const errorSummary =
-          outcome.failed.length > 0
-            ? outcome.failed
-                .slice(0, 5)
-                .map((f) => `${f.canvas_user_id}: ${f.error}`)
-                .join("; ")
-                .slice(0, 1000)
-            : null;
-        await admin
-          .from("discussions")
-          .update({
-            canvas_comment_post_status: allOk ? "ok" : "failed",
-            canvas_comment_posted_at: new Date().toISOString(),
-            canvas_comment_error: errorSummary,
-          })
-          .eq("id", discussionId);
-      });
-    }
+    // M6.45 — HH no longer auto-posts to Canvas at transcription time. The
+    // teacher reviews, grades, generates the evaluation, and posts a
+    // published (non-draft) comment from the review surface
+    // (/dashboard/discussions/[id]). The Drive doc is de-anonymized at save
+    // time above; the post path refreshes it with the evaluation. (The old
+    // M7.5 auto-draft-comment step lived here and was removed.)
 
     // Best-effort fan-out to super-grader. pushDiscussionToSuperGrader
     // never throws — failures land in `discussions.super_grader_response`

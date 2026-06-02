@@ -188,3 +188,55 @@ export function scrubText(
   const compiled = compileRoster(roster);
   return scrubFreeText(text, compiled);
 }
+
+// ---------------------------------------------------------------------------
+// De-anonymization (M6.45). Reverse of the scrubber: replace `Student_xxxxxx`
+// tokens with the real display name. Use ONLY on the way OUT to a teacher- /
+// EHS-side surface — review render, Drive doc, Canvas comment. Never write
+// the result back to the DB or the super-grader envelope (integration-
+// contract §6: store anonymized, reveal on the way out, never to disk).
+//
+// Unlike super-grader (which stores `students.anon_token` directly), HH keeps
+// only `{canvas_user_id, name, email}` in `discussions.roster_snapshot`, so we
+// recompute the token deterministically via `anonToken` to build the map.
+// ---------------------------------------------------------------------------
+
+/** Map of `Student_xxxxxx` token → real display name. */
+export type DeanonMap = ReadonlyMap<string, string>;
+
+const TOKEN_RE = /Student_([0-9a-fA-F]{6})/g;
+
+/**
+ * Build a `token → name` map from a roster snapshot. Entries missing a name
+ * or email are skipped (they can't produce a usable token/name pair). Safe on
+ * an empty/undefined roster — returns an empty map (de-anonymization is a
+ * best-effort reveal; unmatched tokens are left intact rather than throwing,
+ * since a partial roster should still surface the names it can).
+ */
+export function buildDeanonMap(
+  roster: AnonymizableStudent[] | null | undefined,
+): DeanonMap {
+  const map = new Map<string, string>();
+  for (const entry of roster ?? []) {
+    if (!entry?.email || !entry.email.trim()) continue;
+    const name = (entry.name ?? "").trim();
+    if (!name) continue;
+    // anonToken always emits lowercase hex; key on that for case-tolerant
+    // lookup in deAnonymize.
+    map.set(anonToken(entry.canvas_user_id, entry.email), name);
+  }
+  return map;
+}
+
+/**
+ * Replace `Student_xxxxxx` tokens with real names using a map from
+ * `buildDeanonMap`. Tokens with no roster match (e.g. a student who has since
+ * left the course) are left as-is rather than guessed.
+ */
+export function deAnonymize(text: string, map: DeanonMap): string {
+  if (!text) return text;
+  return text.replace(
+    TOKEN_RE,
+    (full, hex: string) => map.get(`Student_${hex.toLowerCase()}`) ?? full,
+  );
+}
